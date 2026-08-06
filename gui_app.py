@@ -26,6 +26,7 @@ from color_calibrator import ColorCalibrator
 from config_manager import ConfigManager
 from hotkey_manager import HotkeyManager
 from image_processor import ImageProcessor
+from color_picker_widget import ColorWheelPicker, PaletteSwatchBar, rgb_to_hex
 from screen_overlays import (
     AreaSelectorOverlay,
     AutoCalibrateOverlay,
@@ -287,12 +288,14 @@ class HexedrawerGUI(ctk.CTk):
 
         self.tab_main = self.tabview.add("🎨 Main")
         self.tab_finder = self.tabview.add("🖼️ Image Finder")
+        self.tab_picker = self.tabview.add("🎯 Color Picker")
         self.tab_settings = self.tabview.add("⚙️ Settings")
         self.tab_config = self.tabview.add("🛠️ Config")
         self.tab_lang = self.tabview.add("🌐 Language")
 
         self._build_tab_main()
         self._build_tab_finder()
+        self._build_tab_picker()
         self._build_tab_settings()
         self._build_tab_config()
         self._build_tab_lang()
@@ -473,6 +476,227 @@ class HexedrawerGUI(ctk.CTk):
             box_q, text="Not Quantized", fg_color=C["surface"], corner_radius=6, height=120
         )
         self.lbl_preview_quant.pack(fill="both", expand=True, padx=8, pady=8)
+
+    # ---- Color Picker tab ---------------------------------------------
+    def _build_tab_picker(self) -> None:
+        frame = ctk.CTkFrame(self.tab_picker, fg_color="transparent")
+        frame.pack(fill="both", expand=True, padx=12, pady=12)
+
+        # Header
+        head = ctk.CTkFrame(frame, fg_color=C["bg2"], corner_radius=10)
+        head.pack(fill="x", padx=4, pady=(0, 8))
+        ctk.CTkLabel(
+            head,
+            text="🎯 Colour Wheel & Brightness Slider",
+            font=ctk.CTkFont(size=15, weight="bold"),
+        ).pack(side="left", padx=14, pady=10)
+        ctk.CTkLabel(
+            head,
+            text="Click the wheel for Hue/Saturation · drag the bar for Value/Brightness",
+            text_color=C["sub"],
+            font=ctk.CTkFont(size=12),
+        ).pack(side="left", padx=8)
+
+        # Interactive wheel + slider
+        self.color_wheel = ColorWheelPicker(
+            frame,
+            wheel_size=240,
+            on_color_change=self._on_picker_color_changed,
+        )
+        self.color_wheel.pack(fill="x", padx=4, pady=6)
+
+        # Action buttons under the wheel
+        actions = ctk.CTkFrame(frame, fg_color=C["bg2"], corner_radius=10)
+        actions.pack(fill="x", padx=4, pady=6)
+
+        ctk.CTkButton(
+            actions,
+            text="🖱 Click Colour on Target App",
+            command=self._test_click_mapped_color,
+            fg_color=C["blue"],
+            text_color=C["ink"],
+            font=ctk.CTkFont(weight="bold"),
+            height=36,
+        ).pack(side="left", padx=10, pady=10)
+
+        ctk.CTkButton(
+            actions,
+            text="👁 Show Mapped Point Overlay",
+            command=self._show_mapped_point_overlay,
+            fg_color=C["surface"],
+            height=36,
+        ).pack(side="left", padx=6, pady=10)
+
+        ctk.CTkButton(
+            actions,
+            text="🎯 Calibrate Circle",
+            command=self.open_circle_calibrator,
+            fg_color=C["peach"],
+            text_color=C["ink"],
+            height=36,
+        ).pack(side="left", padx=6, pady=10)
+
+        ctk.CTkButton(
+            actions,
+            text="📏 Calibrate Slider",
+            command=self.open_slider_calibrator,
+            fg_color="#CBA6F7",
+            text_color=C["ink"],
+            height=36,
+        ).pack(side="left", padx=6, pady=10)
+
+        self.lbl_picker_hint = ctk.CTkLabel(
+            actions,
+            text="Tip: calibrate the target app’s wheel, then test-click colours here.",
+            text_color=C["sub"],
+            font=ctk.CTkFont(size=11),
+        )
+        self.lbl_picker_hint.pack(side="right", padx=12)
+
+        # Quantized palette swatches
+        pal_box = ctk.CTkFrame(frame, fg_color=C["bg2"], corner_radius=10)
+        pal_box.pack(fill="both", expand=True, padx=4, pady=6)
+        ctk.CTkLabel(
+            pal_box,
+            text="🎨 Quantized Palette (click a swatch to load it on the wheel)",
+            font=ctk.CTkFont(size=13, weight="bold"),
+        ).pack(anchor="w", padx=12, pady=(10, 4))
+
+        self.palette_bar = PaletteSwatchBar(
+            pal_box, on_select=self._on_palette_swatch_selected
+        )
+        self.palette_bar.pack(fill="x", padx=8, pady=(0, 10))
+
+        # Initial mapping text
+        self._refresh_picker_mapping()
+
+    def _on_picker_color_changed(self, rgb: Tuple[int, int, int], hsv: Tuple[float, float, float]) -> None:
+        self._refresh_picker_mapping(rgb)
+
+    def _refresh_picker_mapping(
+        self, rgb: Optional[Tuple[int, int, int]] = None
+    ) -> None:
+        if not hasattr(self, "color_wheel"):
+            return
+        if rgb is None:
+            rgb = self.color_wheel.get_rgb()
+        try:
+            wheel_pt, slider_pt = self.calibrator.get_color_picker_coords(rgb)
+            text = (
+                f"Mapped picker → wheel ({wheel_pt[0]:.0f}, {wheel_pt[1]:.0f})  ·  "
+                f"slider ({slider_pt[0]:.0f}, {slider_pt[1]:.0f})"
+            )
+        except Exception as exc:  # noqa: BLE001
+            text = f"Mapped picker: error ({exc})"
+        self.color_wheel.set_mapping_text(text)
+
+    def _on_palette_swatch_selected(
+        self, idx: int, rgb: Tuple[int, int, int]
+    ) -> None:
+        self.color_wheel.set_rgb(rgb)
+        self.log(
+            f"Palette colour #{idx} loaded: RGB{rgb} {rgb_to_hex(rgb)}",
+            level="OK",
+        )
+        self._refresh_picker_mapping(rgb)
+
+    def _test_click_mapped_color(self) -> None:
+        """Move mouse and click the calibrated wheel+slider for the current colour."""
+        rgb = self.color_wheel.get_rgb()
+        try:
+            wheel_pt, slider_pt = self.calibrator.get_color_picker_coords(rgb)
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror("Colour Test", f"Mapping failed: {exc}")
+            return
+
+        self.log(
+            f"Test-clicking RGB{rgb} → wheel {wheel_pt} slider {slider_pt} in 1.2s…",
+            level="WARN",
+        )
+        self.lbl_picker_hint.configure(
+            text="Switch to your drawing app now — clicking in 1.2s…"
+        )
+
+        def _do_clicks() -> None:
+            try:
+                from pynput.mouse import Button, Controller
+
+                mouse = Controller()
+                mouse.position = (int(round(wheel_pt[0])), int(round(wheel_pt[1])))
+                time.sleep(0.05)
+                mouse.click(Button.left, 1)
+                time.sleep(0.08)
+                mouse.position = (int(round(slider_pt[0])), int(round(slider_pt[1])))
+                time.sleep(0.05)
+                mouse.click(Button.left, 1)
+                self.after(
+                    0,
+                    lambda: self.log(
+                        f"Test-clicked RGB{rgb} on target colour picker.", level="OK"
+                    ),
+                )
+                self.after(
+                    0,
+                    lambda: self.lbl_picker_hint.configure(
+                        text="Test click done. Check the target app’s selected colour."
+                    ),
+                )
+            except Exception as exc:  # noqa: BLE001
+                self.after(
+                    0,
+                    lambda: self.log(f"Test click failed: {exc}", level="ERROR"),
+                )
+                self.after(
+                    0,
+                    lambda: messagebox.showerror(
+                        "Colour Test",
+                        f"Could not control the mouse:\n{exc}\n\n"
+                        "Install pynput and ensure a desktop session is available.",
+                    ),
+                )
+
+        threading.Thread(target=lambda: (time.sleep(1.2), _do_clicks()), daemon=True).start()
+
+    def _show_mapped_point_overlay(self) -> None:
+        """Fullscreen overlay marking where the current colour maps on screen."""
+        rgb = self.color_wheel.get_rgb()
+        try:
+            wheel_pt, slider_pt = self.calibrator.get_color_picker_coords(rgb)
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror("Overlay", f"Mapping failed: {exc}")
+            return
+
+        circle = self.config_mgr.get("circle_params_calib", [500, 500, 100, 0.0])
+        slider = self.config_mgr.get("slider_params_calib", [400, 650, 600, 650])
+        hx = rgb_to_hex(rgb)
+
+        overlay = CalibrationPreviewOverlay(self, circle, slider, duration_ms=4000)
+        # Extra markers for this colour's mapped points
+        try:
+            wx, wy = int(round(wheel_pt[0])), int(round(wheel_pt[1]))
+            sx, sy = int(round(slider_pt[0])), int(round(slider_pt[1]))
+            c = overlay.canvas
+            c.create_oval(wx - 10, wy - 10, wx + 10, wy + 10, outline=hx, width=3)
+            c.create_oval(wx - 3, wy - 3, wx + 3, wy + 3, fill="white", outline="")
+            c.create_text(
+                wx,
+                wy - 18,
+                text=f"Wheel {hx}",
+                fill="white",
+                font=("Consolas", 11, "bold"),
+            )
+            c.create_oval(sx - 10, sy - 10, sx + 10, sy + 10, outline=hx, width=3)
+            c.create_oval(sx - 3, sy - 3, sx + 3, sy + 3, fill="white", outline="")
+            c.create_text(
+                sx,
+                sy - 18,
+                text=f"Slider V",
+                fill="white",
+                font=("Consolas", 11, "bold"),
+            )
+        except Exception:  # noqa: BLE001
+            pass
+        self.log(f"Showing mapped points for {hx} on screen overlay.")
 
     # ---- Settings tab -------------------------------------------------
     def _build_tab_settings(self) -> None:
@@ -1053,6 +1277,9 @@ class HexedrawerGUI(ctk.CTk):
                 f"Slider: {self.config_mgr.get('slider_params_calib')}"
             )
         )
+        # Keep the Color Picker mapping readout in sync after recalibration
+        if hasattr(self, "color_wheel"):
+            self._refresh_picker_mapping()
 
     # ---- Presets ------------------------------------------------------
     def _refresh_preset_combo(self) -> None:
@@ -1164,6 +1391,13 @@ class HexedrawerGUI(ctk.CTk):
             self.lbl_preview_quant.configure(image=ctk_img, text="")
 
         self.before_after.set_images(self.original_pil_img, self.quantized_pil_img)
+
+        # Refresh colour-picker palette swatches
+        if hasattr(self, "palette_bar"):
+            try:
+                self.palette_bar.set_palette(palette)
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("Palette bar update failed: %s", exc)
 
         self.lbl_action_info.configure(
             text=(
@@ -1524,6 +1758,11 @@ class HexedrawerGUI(ctk.CTk):
                     self.before_after.set_images(
                         self.original_pil_img, self.quantized_pil_img
                     )
+                    if hasattr(self, "palette_bar"):
+                        try:
+                            self.palette_bar.set_palette(palette)
+                        except Exception:  # noqa: BLE001
+                            pass
 
                 self.after(0, _apply)
             except Exception as exc:  # noqa: BLE001
