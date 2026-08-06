@@ -1,0 +1,43 @@
+{
+  "k_clusters": 6,
+  "interval": 0.0068000000000000005,
+  "brush_size": 3,
+  "quantized_preview": false,
+  "enhancer_enabled": false,
+  "realesrgan_path": "",
+  "enhancer_custom_scale": 2,
+  "quantization_color_space": "sRGB",
+  "quantization_method": "kmeans++",
+  "kmeans_iterations": 100,
+  "stray_pixel_removal_enabled": false,
+  "bilateral_filter_d": 9,
+  "bilateral_filter_sigma_color": 0.0,
+  "bilateral_filter_sigma_space": 0.0,
+  "layer_sort_strategy": "largest_to_smallest",
+  "draw_order": "top_to_bottom",
+  "dfs_module_choice": "new",
+  "neighbor_directionality": "4-Directional",
+  "custom_neighbor_order": "12345678",
+  "circle_params_calib": [
+    132,
+    860,
+    69.06518659932803,
+    0.04345089539153084
+  ],
+  "slider_params_calib": [
+    251,
+    949,
+    316,
+    947
+  ],
+  "palette_rotation_direction_calib": "cw",
+  "draw_region": [
+    622,
+    53,
+    1287,
+    96
+  ],
+  "language": "English",
+  "smart_merge_enabled": false,
+  "smart_merge_min_pixels": 5
+}
