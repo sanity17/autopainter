@@ -1,43 +1,58 @@
 {
-  "k_clusters": 6,
-  "interval": 0.0068000000000000005,
-  "brush_size": 3,
-  "quantized_preview": false,
+  "k_clusters": 10,
+  "interval": 0.0055,
+  "brush_size": 1,
+  "brush_mode": "click_once",
+  "quantized_preview": true,
   "enhancer_enabled": false,
-  "realesrgan_path": "",
+  "realesrgan_path": "./realesrgan-ncnn-vulkan",
   "enhancer_custom_scale": 2,
   "quantization_color_space": "sRGB",
-  "quantization_method": "kmeans++",
+  "quantization_method": "very_fast",
   "kmeans_iterations": 100,
+  "color_tolerance": 0.0,
   "stray_pixel_removal_enabled": false,
   "bilateral_filter_d": 9,
-  "bilateral_filter_sigma_color": 0.0,
-  "bilateral_filter_sigma_space": 0.0,
+  "bilateral_filter_sigma_color": 75.0,
+  "bilateral_filter_sigma_space": 75.0,
+  "smart_crop_enabled": true,
+  "smart_merge_enabled": false,
+  "smart_merge_min_pixels": 5,
+  "min_region_size": 5,
   "layer_sort_strategy": "largest_to_smallest",
   "draw_order": "top_to_bottom",
   "dfs_module_choice": "new",
-  "neighbor_directionality": "4-Directional",
+  "neighbor_directionality": "8-Directional",
   "custom_neighbor_order": "12345678",
-  "circle_params_calib": [
-    132,
-    860,
-    69.06518659932803,
-    0.04345089539153084
+  "circle_params_calib": [500, 500, 100, 0.0],
+  "slider_params_calib": [400, 650, 600, 650],
+  "palette_rotation_direction_calib": "ccw",
+  "calibration_presets": [
+    {
+      "name": "Aseprite",
+      "circle_params_calib": [132, 860, 69.065, 0.04345],
+      "slider_params_calib": [251, 949, 316, 947],
+      "palette_rotation_direction_calib": "cw",
+      "interval": 0.0068,
+      "brush_size": 1,
+      "brush_mode": "click_once",
+      "draw_region": [622, 53, 400, 300]
+    },
+    {
+      "name": "Minecraft",
+      "circle_params_calib": [500, 500, 100, 0.0],
+      "slider_params_calib": [400, 650, 600, 650],
+      "palette_rotation_direction_calib": "ccw",
+      "interval": 0.01,
+      "brush_size": 1,
+      "brush_mode": "click_once",
+      "draw_region": [100, 100, 128, 128]
+    }
   ],
-  "slider_params_calib": [
-    251,
-    949,
-    316,
-    947
-  ],
-  "palette_rotation_direction_calib": "cw",
-  "draw_region": [
-    622,
-    53,
-    1287,
-    96
-  ],
-  "language": "English",
-  "smart_merge_enabled": false,
-  "smart_merge_min_pixels": 5
+  "draw_region": [100, 100, 500, 500],
+  "checkpoint_interval": 500,
+  "low_priority_mode": false,
+  "low_priority_extra_delay": 0.002,
+  "theme": "Dark",
+  "language": "English"
 }
